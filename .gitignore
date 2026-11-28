@@ -1,0 +1,11 @@
+# CloseCode build output and logs
+build/
+
+# Retired Python backend (kept locally only)
+archive/
+__pycache__/
+*.pyc
+
+# CloseCode local settings
+.closecode.json
+.opencode/
