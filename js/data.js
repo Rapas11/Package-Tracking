@@ -1,6 +1,7 @@
 // GlobePost data model — classic script (no modules).
-// Ships a procedurally generated fleet that runs on the real clock and loops
-// forever, plus any packages the admin page saved in localStorage.
+// Ships a procedurally generated fleet that runs on the real clock: finished
+// packages are retired and replaced by brand-new ones, so the globe always
+// shows 150 different parcels. Admin packages are kept in localStorage.
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
@@ -196,8 +197,9 @@ function buildShipment(def) {
     admin: !!def.admin,
   };
 
-  // Looping schedule: after `gapHours` of rest the journey starts over, so the
-  // globe is alive at any hour of any day.
+  // Cycle schedule: after `gapHours` of rest the cycle boundary passes.
+  // reanchorList then decides what happens next — procedural fleet packages
+  // are retired and replaced by brand-new ones, admin packages start over.
   const gapH = def.gapHours != null ? def.gapHours : 24;
   s.anchor = s.start;
   s.period = Math.max(1, s.end - s.start) + gapH * HOUR;
@@ -220,20 +222,31 @@ function shiftTimes(s, delta) {
 
 /**
  * Advance each shipment to the loop cycle containing T. Cheap: only shipments
- * whose cycle boundary passed get their timestamps shifted — no geometry work.
+ * whose cycle boundary passed get attention. Procedural fleet packages do not
+ * restart — when their journey and rest are over, the slot is handed to a
+ * brand-new package (new id, tracking, route and recipient), so the globe
+ * always shows 150 *different* parcels. Admin packages loop unchanged.
+ * Returns how many fleet packages were replaced.
  */
 function reanchorList(list, T) {
-  for (const s of list) {
+  let replaced = 0;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
     const k = Math.max(0, Math.floor((T - s.anchor) / s.period));
-    if (k !== s.k) {
+    if (k === s.k) continue;
+    if (s.fleet && !s.admin) {
+      list[i] = buildShipment(makeFleetDef(nextFleetId()));
+      replaced++;
+    } else {
       shiftTimes(s, (k - s.k) * s.period);
       s.k = k;
     }
   }
+  return replaced;
 }
 
 function reanchorAll(T) {
-  reanchorList(SHIPMENTS, T);
+  return reanchorList(SHIPMENTS, T);
 }
 
 // ---------------------------------------------------------------------------
@@ -241,6 +254,15 @@ function reanchorAll(T) {
 // ---------------------------------------------------------------------------
 
 const FLEET_SIZE = 150;
+
+// Ids run GP-2000.. for the initial fleet; every replacement takes the next
+// one, so a retired package's identity is never handed out again.
+let fleetSerial = 2000 + FLEET_SIZE;
+function nextFleetId() {
+  const id = `GP-${fleetSerial}`;
+  fleetSerial += 1;
+  return id;
+}
 
 const CARRIER_RULES = [
   { carrier: 'UPS', service: 'Worldwide Express', tracking: () => `1Z9X8Y76${rndDigits(10)}` },
@@ -300,7 +322,7 @@ function rndDigits(n) {
   return out;
 }
 
-function makeFleetDef(i) {
+function makeFleetDef(id) {
   const keys = Object.keys(CITIES);
   const shuffled = keys.slice();
   for (let j = shuffled.length - 1; j > 0; j--) {
@@ -315,7 +337,8 @@ function makeFleetDef(i) {
   const modes = sea ? path.slice(0, -1).map(() => 'sea') : undefined;
 
   const def = {
-    id: `GP-${2000 + i}`,
+    id,
+    fleet: true,
     carrier: rule.carrier,
     tracking: rule.tracking(),
     service: sea && !rule.sea ? 'Ocean freight · FCL' : rule.service,
@@ -376,7 +399,7 @@ function saveAdminDefs(list) {
 /** Build the whole fleet: procedural loopers first, admin packages after. */
 function initFleet() {
   SHIPMENTS.length = 0;
-  for (let i = 0; i < FLEET_SIZE; i++) SHIPMENTS.push(buildShipment(makeFleetDef(i)));
+  for (let i = 0; i < FLEET_SIZE; i++) SHIPMENTS.push(buildShipment(makeFleetDef(`GP-${2000 + i}`)));
   for (const def of loadAdminDefs()) {
     try {
       const s = buildShipment({ ...def, admin: true });

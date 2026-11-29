@@ -80,7 +80,14 @@ function boot() {
     requestAnimationFrame(loop);
     if (!globe) return;
     const T = Date.now();
-    reanchorAll(T);
+    const replaced = reanchorAll(T);
+    // A finished package was swapped for a brand-new one: rebuild routes so
+    // the globe shows the new parcel instead of the retired one.
+    if (replaced > 0) {
+      globe.setShipments();
+      if (ui.selectedId && !SHIPMENTS.some((s) => s.id === ui.selectedId)) ui.setSelected(null);
+      ui.refreshSearch();
+    }
     globe.update(T);
     globe.render();
     const now = performance.now();
