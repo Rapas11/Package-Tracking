@@ -98,10 +98,3 @@ try {
 } catch (err) {
   fail(err);
 }
-
-// The console (admin) page lives at /console/ and ships with the site.
-// Hide the link only when the page is really gone (404); other answers
-// (405 from a server that dislikes HEAD, offline file:// copy) keep it.
-fetch('console/index.html', { method: 'HEAD' })
-  .then((res) => { if (res.status === 404) document.querySelector('.admin-link').hidden = true; })
-  .catch(() => { /* local copy — keep the link */ });
