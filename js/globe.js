@@ -306,14 +306,15 @@ function createGlobe({ canvas, earthMaps, shipments, dotTexture }) {
   );
   scene.add(earth);
 
-  // Translucent cloud shell, drifting slowly over the surface.
+  // Thin cloud shell, drifting slowly over the surface — kept faint so the
+  // continents and the routes stay crisp.
   const clouds = new THREE.Mesh(
     new THREE.SphereGeometry(1.012, 72, 48),
     new THREE.MeshStandardMaterial({
       alphaMap: earthMaps.cloudMap,
-      color: 0xdfeeff,
+      color: 0xc4d8f2,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.16,
       roughness: 1,
       metalness: 0,
       depthWrite: false,
@@ -384,18 +385,18 @@ function createGlobe({ canvas, earthMaps, shipments, dotTexture }) {
         pts.push(leg.dirs[k].clone().multiplyScalar(arcRadius(u, leg.amp)));
       }
     }
-    const geoA = buildTubeGeometry(pts, 0.0035, 5);
-    const geoB = buildTubeGeometry(pts, 0.0072, 6);
+    const geoA = buildTubeGeometry(pts, 0.0016, 5);
+    const geoB = buildTubeGeometry(pts, 0.0034, 6);
 
     const planned = new THREE.Mesh(geoA, new THREE.MeshBasicMaterial({
-      color: 0x2a4a7a, transparent: true, opacity: 0.55,
+      color: 0x2a4a7a, transparent: true, opacity: 0.4,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
 
     const flow = new THREE.Mesh(geoB, new THREE.ShaderMaterial({
       uniforms: {
         uProgress: { value: 0 },
-        uOpacity: { value: 0.85 },
+        uOpacity: { value: 0.95 },
         uBoost: { value: 0 },
         uColor: { value: new THREE.Color('#35e0ff') },
         uHead: { value: new THREE.Color('#ffffff') },

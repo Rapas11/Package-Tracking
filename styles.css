@@ -254,7 +254,7 @@ button, input { font: inherit; color: inherit; }
   box-shadow: 0 0 0 1px rgba(53, 224, 255, .35), 0 6px 24px rgba(53, 224, 255, .10);
 }
 
-.card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .carrier {
   font-size: 9.5px;
   font-weight: 800;
@@ -283,12 +283,12 @@ button, input { font: inherit; color: inherit; }
 .pill.pending { background: rgba(111, 134, 184, .16); color: var(--slate); }
 
 .card-route { display: flex; align-items: baseline; gap: 7px; margin-bottom: 3px; }
-.card-route .code { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; }
+.card-route .code { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: .5px; flex: none; }
 .card-route .arrow { color: var(--tx-3); font-size: 12px; }
 .card-cities { font-size: 11px; color: var(--tx-2); margin-bottom: 9px; }
 .card-cities i { font-style: normal; color: var(--tx-3); }
 .card-top .when { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--tx-3); letter-spacing: -.2px; }
-.card-route .via { margin-left: auto; font-size: 10px; font-weight: 500; letter-spacing: .2px; color: var(--tx-3); }
+.card-route .via { margin-left: auto; font-size: 10px; font-weight: 500; letter-spacing: .2px; color: var(--tx-3); white-space: nowrap; }
 
 .bar { height: 5px; background: #16203a; border-radius: 5px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--cyan); border-radius: 5px; transition: width .35s ease; }
@@ -492,7 +492,10 @@ button, input { font: inherit; color: inherit; }
 
 @media (max-width: 640px) {
   .brand-text { display: none; }
-  .topbar { gap: 9px; padding-left: 10px; padding-right: 10px; }
+  .topbar { gap: 9px; padding-left: 10px; padding-right: 10px; flex-wrap: wrap; }
+  /* Second row: the search (and its results dropdown) spans the full width,
+     so result cards are never squeezed against the clock and brand. */
+  .search-wrap { flex: 1 1 100%; max-width: none; order: 10; }
   .clock { padding: 4px 7px; }
   .clock-date { font-size: 10px; }
   .detail {
