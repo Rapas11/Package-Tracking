@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<title>GlobePost · Create a package</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%2335e0ff' stroke-width='3'/%3E%3Cpath d='M3 16h26M16 3c0 5 26 5 26 0' fill='none' stroke='%2335e0ff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #05070f; --panel: #0b1020; --panel2: #111831; --line: #1c2742;
+    --tx: #e8eefc; --tx2: #93a1c0; --tx3: #5d6b8c;
+    --cyan: #35e0ff; --green: #3ddc97; --red: #ff4d6d; --amber: #f2c53e;
+    --purple: #8b6bff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--tx);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 16px 14px 60px;
+  }
+  h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .3px; }
+  h1 small { color: var(--tx3); font-weight: 400; font-size: 12px; margin-left: 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--tx2); margin: 26px 0 10px; }
+  a.back { color: var(--cyan); font-size: 13px; text-decoration: none; }
+  .badge {
+    display: inline-block; font: 700 10px/1 monospace; letter-spacing: .06em;
+    padding: 4px 7px; border-radius: 4px; background: var(--panel2); color: var(--tx3);
+    vertical-align: middle; margin-left: 8px;
+  }
+  .intro {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin: 12px 0 0; color: var(--tx2); font-size: 14px;
+  }
+  .intro b { color: var(--tx); }
+  .intro a { color: var(--cyan); }
+
+  form {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; display: grid; gap: 10px;
+  }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  label { display: grid; gap: 4px; font-size: 11px; color: var(--tx2); text-transform: uppercase; letter-spacing: .06em; }
+  input, select, textarea {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--tx); padding: 9px 10px; font-size: 14px; width: 100%;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+  textarea { resize: vertical; min-height: 60px; }
+  button {
+    background: var(--cyan); color: #04222c; border: 0; border-radius: 8px;
+    padding: 11px 16px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  button.ghost { background: var(--panel2); color: var(--tx2); border: 1px solid var(--line); }
+  button.danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  button.small { padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+  .hint { font-size: 12px; color: var(--tx3); }
+  .conditional { display: none; }
+  .conditional.on { display: grid; gap: 10px; }
+  input[type="range"] { padding: 0; accent-color: var(--cyan); }
+
+  .ship {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .ship-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ship-top b { font-family: monospace; color: var(--cyan); font-size: 13px; }
+  .ship-top .who { color: var(--tx2); font-size: 13px; }
+  .pill {
+    font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 20px; background: var(--panel2);
+  }
+  .pill.transit, .pill.customs { color: var(--cyan); }
+  .pill.delivered { color: var(--green); }
+  .pill.exception { color: var(--red); }
+  .pill.pending { color: var(--purple); }
+  .route { font-family: monospace; font-size: 13px; color: var(--tx); margin-top: 6px; }
+  .route i { color: var(--tx3); font-style: normal; }
+  .ship-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .events { margin: 8px 0 0; padding: 0; list-style: none; }
+  .events li { font-size: 12px; color: var(--tx2); padding: 3px 0 3px 12px; border-left: 2px solid var(--line); }
+  .events li b { color: var(--tx); font-weight: 600; }
+  .events li span { color: var(--tx3); font-family: monospace; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+    background: var(--panel2); border: 1px solid var(--line); color: var(--tx);
+    padding: 10px 18px; border-radius: 30px; font-size: 13px; opacity: 0;
+    transition: .25s; pointer-events: none; max-width: 90vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<h1>Create a package <span class="badge" id="savedCount">0 saved</span></h1>
+<a class="back" href="../index.html">← Back to the globe</a>
+
+<p class="intro">
+  Fill this in and the package appears on the globe. Everything is saved
+  <b>on this phone only</b> — no server, no account. After creating one, open the
+  globe and <b>search its tracking number</b> to watch it move.
+</p>
+
+<h2>1 · What is the package?</h2>
+<form id="createForm">
+  <div class="row">
+    <label>Who is it for?
+      <input name="recipient" placeholder="Jane Doe" required>
+    </label>
+    <label>Which courier?
+      <select name="carrier">
+        <option>UPS</option><option>FedEx</option><option>DHL</option>
+        <option>Maersk</option><option>CMA CGM</option><option>USPS</option><option>Royal Mail</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <label>Service (optional)
+      <input name="service" value="Worldwide Express">
+    </label>
+    <label>Tracking number (empty = made for you)
+      <input name="tracking" placeholder="auto-generated" autocomplete="off">
+    </label>
+  </div>
+
+  <h2>2 · Where is it going?</h2>
+  <div class="row">
+    <label>From
+      <select name="from" required></select>
+    </label>
+    <label>To
+      <select name="to" required></select>
+    </label>
+  </div>
+  <div class="row">
+    <label>Stop in between (optional)
+      <select name="via1"><option value="">— none —</option></select>
+    </label>
+    <label>Second stop (optional)
+      <select name="via2"><option value="">— none —</option></select>
+    </label>
+  </div>
+
+  <h2>3 · What is it doing right now?</h2>
+  <label>Its current situation
+    <select name="state" id="stateSelect">
+      <option value="transit">It is moving — in transit</option>
+      <option value="scheduled">It has not been sent yet</option>
+      <option value="delivered">It already arrived</option>
+      <option value="exception">It is stuck at customs</option>
+    </select>
+  </label>
+
+  <div class="conditional on" id="fieldTransit">
+    <label>How much of the trip is done? <span class="hint" id="progressLabel">40%</span>
+      <input type="range" name="progress" min="0" max="100" value="40">
+    </label>
+  </div>
+
+  <div class="conditional" id="fieldScheduled">
+    <label>When does it leave?
+      <input type="datetime-local" name="departAt">
+    </label>
+    <div class="hint">Until then it waits at the origin, shown in violet.</div>
+  </div>
+
+  <div class="conditional" id="fieldDelivered">
+    <label>How many hours ago was it delivered?
+      <input type="number" name="deliveredHours" value="6" min="0" max="720">
+    </label>
+  </div>
+
+  <div class="conditional" id="fieldException">
+    <label>How many hours ago did customs hold it?
+      <input type="number" name="heldHours" value="12" min="0" max="720">
+    </label>
+    <div class="hint">It shows up red on the globe until it clears.</div>
+  </div>
+
+  <h2>4 · Extra details (optional)</h2>
+  <div class="row3">
+    <label>Weight (kg)
+      <input name="weight" value="1" inputmode="decimal">
+    </label>
+    <label>How many pieces
+      <input name="pieces" value="1" inputmode="numeric">
+    </label>
+    <label>Declared value
+      <input name="value" value="USD 100">
+    </label>
+  </div>
+  <label>Note
+    <textarea name="note" placeholder="what's in the box, special handling…"></textarea>
+  </label>
+
+  <button type="submit">Put it on the globe</button>
+</form>
+
+<h2>Your packages <span id="fleetCount" class="hint"></span></h2>
+<div id="list"><div class="hint">Nothing yet — create one above.</div></div>
+
+<div id="toast"></div>
+
+<script src="../assets/vendor/three.classic.js"></script>
+<script src="../js/geo.js"></script>
+<script src="../js/data.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let confirmDeleteId = null;
+
+function toast(msg, err) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.toggle('err', !!err);
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function fmtTime(t) {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+    timeZone: 'UTC', hour12: false,
+  }).format(new Date(t)) + ' UTC';
+}
+
+function rndDigits(n) {
+  let out = '';
+  for (let i = 0; i < n; i++) out += Math.floor(Math.random() * 10);
+  return out;
+}
+
+// --- city dropdowns ---
+function cityOptions(sel, withNone) {
+  const current = sel.value;
+  let html = withNone ? '<option value="">— none —</option>' : '';
+  for (const [code, c] of Object.entries(CITIES)) {
+    html += `<option value="${code}">${esc(c.city)}, ${esc(c.country)} (${code})</option>`;
+  }
+  sel.innerHTML = html;
+  sel.value = current;
+}
+cityOptions($('createForm').from, false);
+cityOptions($('createForm').via1, true);
+cityOptions($('createForm').via2, true);
+cityOptions($('createForm').to, false);
+$('createForm').from.value = 'SHA';
+$('createForm').to.value = 'JFK';
+
+// --- situation selector shows only the matching extra field ---
+const FIELDS = {
+  transit: 'fieldTransit',
+  scheduled: 'fieldScheduled',
+  delivered: 'fieldDelivered',
+  exception: 'fieldException',
+};
+function syncSituation() {
+  const v = $('stateSelect').value;
+  for (const [key, id] of Object.entries(FIELDS)) $(id).classList.toggle('on', key === v);
+}
+$('stateSelect').addEventListener('change', syncSituation);
+$('createForm').progress.addEventListener('input', () => {
+  $('progressLabel').textContent = `${$('createForm').progress.value}%`;
+});
+// default departure: one hour from now
+$('createForm').departAt.value = new Date(Date.now() + 3600_000)
+  .toISOString().slice(0, 16);
+
+// --- create ---
+$('createForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const state = f.get('state');
+
+  const path = [];
+  for (const key of ['from', 'via1', 'via2', 'to']) {
+    const v = String(f.get(key) || '').trim();
+    if (v && !path.includes(v)) path.push(v);
+  }
+  if (path.length < 2) return toast('Pick a From and a To city', true);
+
+  let timing;
+  let outcome = state;
+  let customsHub;
+  let gapHours;
+  const hours = Math.max(0, Number(
+    state === 'delivered' ? f.get('deliveredHours') : f.get('heldHours'),
+  ) || 0);
+
+  if (state === 'transit') {
+    const p = Math.max(0, Math.min(1, (Number(f.get('progress')) || 0) / 100));
+    timing = { kind: 'atNow', p };
+  } else if (state === 'scheduled') {
+    const at = Date.parse(String(f.get('departAt') || '').replace(' ', 'T'));
+    if (Number.isNaN(at)) return toast('Pick a valid departure date and time', true);
+    timing = { kind: 'at', at };
+  } else if (state === 'delivered') {
+    timing = { kind: 'ago', hours };
+    gapHours = hours + 24;
+  } else {
+    timing = { kind: 'heldAgo', hours };
+    customsHub = Math.max(1, Math.floor((path.length - 1) / 2));
+    gapHours = hours + 24;
+  }
+
+  const defs = loadAdminDefs();
+  let id;
+  do { id = `GP-A${rndDigits(5)}`; } while (defs.some((d) => d.id === id));
+
+  const tracking = String(f.get('tracking') || '').trim()
+    || `${rndDigits(4)} ${rndDigits(4)} ${rndDigits(4)}`;
+
+  const def = {
+    id,
+    carrier: String(f.get('carrier')),
+    tracking,
+    service: String(f.get('service') || '').trim() || 'Worldwide Express',
+    recipient: String(f.get('recipient') || '').trim(),
+    weight: Number(f.get('weight')) || 1,
+    pieces: parseInt(f.get('pieces'), 10) || 1,
+    value: String(f.get('value') || '').trim() || 'USD 100',
+    path,
+    timing,
+    outcome,
+    customsHub,
+    gapHours,
+    note: String(f.get('note') || '').trim() || 'Created in the GlobePost admin page',
+    createdAt: Date.now(),
+  };
+
+  try {
+    buildShipment(def); // validate before saving
+  } catch (err) {
+    return toast(`Could not build it: ${err.message}`, true);
+  }
+
+  defs.push(def);
+  saveAdminDefs(defs);
+  render();
+  toast(`${id} added — now open the globe and search for ${tracking}`);
+  e.target.reset();
+  $('createForm').departAt.value = new Date(Date.now() + 3600_000).toISOString().slice(0, 16);
+  $('createForm').progress.value = 40;
+  $('progressLabel').textContent = '40%';
+  syncSituation();
+});
+
+// --- list ---
+function render() {
+  const defs = loadAdminDefs();
+  $('savedCount').textContent = `${defs.length} saved`;
+  $('fleetCount').textContent = defs.length ? `(${defs.length} on the globe)` : '';
+
+  if (!defs.length) {
+    $('list').innerHTML = '<div class="hint">Nothing yet — create one above.</div>';
+    return;
+  }
+
+  const T = Date.now();
+  const html = defs.map((def) => {
+    let s;
+    try { s = buildShipment(def); } catch { return ''; }
+    reanchorList([s], T);
+    const st = statusAt(s, T);
+    const tone = (STATUS_META[st] || {}).tone || 'pending';
+    const passed = s.events.filter((ev) => ev.t <= T).slice(-4).reverse();
+    const events = passed.map((ev) =>
+      `<li><b>${esc(ev.title)}</b> — ${esc(ev.note)} <span>${fmtTime(ev.t)}</span></li>`).join('');
+    const confirming = confirmDeleteId === def.id;
+    return `
+    <div class="ship" data-id="${esc(def.id)}">
+      <div class="ship-top">
+        <b>${esc(def.id)}</b>
+        <span class="pill ${tone}">${esc((STATUS_META[st] || {}).label || st)}</span>
+        <span class="who">${esc(s.carrier)} · ${esc(s.recipient)}</span>
+      </div>
+      <div class="route">${esc(s.path.join(' → '))} <i>· ${s.legs.length} leg(s) · ${Math.round(s.kmPlanned).toLocaleString('en-US')} km</i></div>
+      <div class="hint">${esc(s.tracking)} · ${esc(s.service)} · ${s.weight} kg</div>
+      <ul class="events">${events || '<li><b>Nothing yet</b> — the first scan is still ahead.</li>'}</ul>
+      <div class="ship-actions">
+        <a class="ghost small" style="padding:6px 10px;font-size:12px;border-radius:6px;text-decoration:none;display:inline-block"
+           href="../index.html">Watch on the globe →</a>
+        <button class="danger small" data-act="del">${confirming ? 'Tap again to confirm' : 'Delete'}</button>
+      </div>
+    </div>`;
+  }).join('');
+  $('list').innerHTML = html;
+}
+
+$('list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-act="del"]');
+  if (!btn) return;
+  const id = btn.closest('.ship').dataset.id;
+  if (confirmDeleteId !== id) {
+    confirmDeleteId = id;
+    render();
+    setTimeout(() => {
+      if (confirmDeleteId === id) { confirmDeleteId = null; render(); }
+    }, 3200);
+    return;
+  }
+  saveAdminDefs(loadAdminDefs().filter((d) => d.id !== id));
+  confirmDeleteId = null;
+  render();
+  toast(`Deleted ${id}`);
+});
+
+syncSituation();
+render();
+setInterval(render, 2000);
+</script>
+</body>
+</html>

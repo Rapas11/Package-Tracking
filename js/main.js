@@ -99,9 +99,9 @@ try {
   fail(err);
 }
 
-// The admin page is local-only and is not published to the live site.
-// Hide the link wherever admin.html is missing (a HEAD probe answers 404);
+// The console (admin) page lives at /console/ and ships with the site.
+// Hide the link wherever it is missing (a HEAD probe answers 404);
 // on file:// or a local copy the probe fails, and the link stays.
-fetch('admin.html', { method: 'HEAD' })
+fetch('console/index.html', { method: 'HEAD' })
   .then((res) => { if (!res.ok) document.querySelector('.admin-link').hidden = true; })
   .catch(() => { /* local copy — keep the link */ });

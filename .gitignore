@@ -9,6 +9,3 @@ __pycache__/
 # CloseCode local settings
 .closecode.json
 .opencode/
-
-# Admin page stays local — never published to the live site
-admin.html
