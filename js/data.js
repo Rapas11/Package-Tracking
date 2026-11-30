@@ -32,7 +32,6 @@ const CITIES = {
   SFO: { city: 'San Francisco', country: 'United States', lat: 37.7749, lon: -122.4194 },
   SIN: { city: 'Singapore', country: 'Singapore', lat: 1.3521, lon: 103.8198 },
   SYD: { city: 'Sydney', country: 'Australia', lat: -33.8688, lon: 151.2093 },
-  NBO: { city: 'Nairobi', country: 'Kenya', lat: -1.2921, lon: 36.8219 },
   AMS: { city: 'Amsterdam', country: 'Netherlands', lat: 52.3676, lon: 4.9041 },
   RTM: { city: 'Rotterdam', country: 'Netherlands', lat: 51.9244, lon: 4.4777 },
   BER: { city: 'Berlin', country: 'Germany', lat: 52.52, lon: 13.405 },
@@ -42,7 +41,6 @@ const CITIES = {
   MAD: { city: 'Madrid', country: 'Spain', lat: 40.4168, lon: -3.7038 },
   BOM: { city: 'Mumbai', country: 'India', lat: 19.076, lon: 72.8777 },
   ICN: { city: 'Seoul', country: 'South Korea', lat: 37.5665, lon: 126.978 },
-  JNB: { city: 'Johannesburg', country: 'South Africa', lat: -26.2041, lon: 28.0473 },
   AKL: { city: 'Auckland', country: 'New Zealand', lat: -36.8485, lon: 174.7633 },
   YVR: { city: 'Vancouver', country: 'Canada', lat: 49.2827, lon: -123.1207 },
 };
@@ -108,7 +106,8 @@ function buildShipment(def) {
 
   const t = def.timing;
   let depart;
-  if (t.kind === 'ago' || t.kind === 'heldAgo') depart = Date.now() - t.hours * HOUR - totalHours * HOUR;
+  if (def.arriveAt != null) depart = def.arriveAt - totalHours * HOUR;
+  else if (t.kind === 'ago' || t.kind === 'heldAgo') depart = Date.now() - t.hours * HOUR - totalHours * HOUR;
   else if (t.kind === 'atNow') depart = Date.now() - t.p * totalHours * HOUR;
   else depart = t.at;
 
@@ -181,6 +180,25 @@ function buildShipment(def) {
 
   events.sort((a, b) => a.t - b.t);
 
+  // Admin override: a forced status event replaces everything the schedule
+  // would have said after it, so the console can put any wording at any time.
+  if (def.force && def.force.at != null) {
+    const f = def.force;
+    for (let i = events.length - 1; i >= 0; i--) if (events[i].t > f.at) events.splice(i, 1);
+    const anchorCityIdx = events.length ? events[events.length - 1].cityIdx : n - 1;
+    events.push({
+      t: f.at,
+      status: f.status,
+      cityIdx: anchorCityIdx,
+      cityKey: def.path[anchorCityIdx],
+      city: CITIES[def.path[anchorCityIdx]].city,
+      title: f.title,
+      note: f.note || 'Set by the operations team',
+      forced: true,
+    });
+    events.sort((a, b) => a.t - b.t);
+  }
+
   const s = {
     ...def,
     keys: def.path,
@@ -200,6 +218,10 @@ function buildShipment(def) {
   // Cycle schedule: after `gapHours` of rest the cycle boundary passes.
   // reanchorList then decides what happens next — procedural fleet packages
   // are retired and replaced by brand-new ones, admin packages start over.
+  if (def.force && def.force.at != null &&
+      (def.force.status === 'delivered' || def.force.status === 'exception')) {
+    s.end = Math.max(s.start, def.force.at);
+  }
   const gapH = def.gapHours != null ? def.gapHours : 24;
   s.anchor = s.start;
   s.period = Math.max(1, s.end - s.start) + gapH * HOUR;
@@ -226,9 +248,12 @@ function shiftTimes(s, delta) {
  * restart — when their journey and rest are over, the slot is handed to a
  * brand-new package (new id, tracking, route and recipient), so the globe
  * always shows 150 *different* parcels. Admin packages loop unchanged.
+ * `strip` is set by reanchorAll (the live globe): only the real shipment list
+ * may spend a package's care fields — the console re-anchors throwaway
+ * display copies and must not touch the stored defs.
  * Returns how many fleet packages were replaced.
  */
-function reanchorList(list, T) {
+function reanchorList(list, T, strip) {
   let replaced = 0;
   for (let i = 0; i < list.length; i++) {
     const s = list[i];
@@ -240,13 +265,36 @@ function reanchorList(list, T) {
     } else {
       shiftTimes(s, (k - s.k) * s.period);
       s.k = k;
+      // A new cycle: any speed-up approval, compressed arrival or forced
+      // status is spent. Clear it on the shipment AND in the stored def, so
+      // the next syncAdminShipments rebuild does not resurrect it.
+      if (strip && (s.arriveAt != null || s.speedRequest != null || s.force != null)) {
+        delete s.arriveAt;
+        delete s.speedRequest;
+        delete s.force;
+        stripAdminCare(s.id);
+      }
     }
   }
   return replaced;
 }
 
+/** Remove care fields (arriveAt / speedRequest / force) from a stored def. */
+function stripAdminCare(id) {
+  try {
+    const list = loadAdminDefs();
+    const def = list.find((d) => d.id === id);
+    if (!def) return;
+    if (def.arriveAt == null && def.speedRequest == null && def.force == null) return;
+    delete def.arriveAt;
+    delete def.speedRequest;
+    delete def.force;
+    saveAdminDefs(list);
+  } catch { /* storage unavailable — the shipment copy is already clean */ }
+}
+
 function reanchorAll(T) {
-  return reanchorList(SHIPMENTS, T);
+  return reanchorList(SHIPMENTS, T, true);
 }
 
 // ---------------------------------------------------------------------------

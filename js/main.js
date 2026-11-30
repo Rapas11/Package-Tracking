@@ -62,13 +62,22 @@ function boot() {
   // Another tab (the admin page) wrote new packages.
   window.addEventListener('storage', (e) => {
     if (e.key === ADMIN_KEY || e.key === null) refreshFromStorage();
+    if (e.key === CHAT_KEY || e.key === null) ui.refreshSearch();
   });
 
   // Same tab: localStorage does not fire `storage` here, so re-check on focus.
+  let lastChatRaw = null;
+  try { lastChatRaw = localStorage.getItem(CHAT_KEY); } catch { /* ignore */ }
   function checkAdminChanged() {
     let raw = null;
     try { raw = localStorage.getItem(ADMIN_KEY); } catch { /* ignore */ }
     if (raw !== lastAdminRaw) refreshFromStorage();
+    let chatRaw = null;
+    try { chatRaw = localStorage.getItem(CHAT_KEY); } catch { /* ignore */ }
+    if (chatRaw !== lastChatRaw) {
+      lastChatRaw = chatRaw;
+      ui.refreshSearch();
+    }
   }
   window.addEventListener('focus', checkAdminChanged);
   document.addEventListener('visibilitychange', () => {

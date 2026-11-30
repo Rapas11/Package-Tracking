@@ -64,6 +64,42 @@ function cardHTML(s, T, selected) {
   </button>`;
 }
 
+/**
+ * Customer care block for admin-created packages: the Speed up request and
+ * the two-way chat. Fleet parcels never get one (detailHTML guards on s.admin).
+ */
+function careHTML(s, st) {
+  const requested = !!s.speedRequest;
+  const approved = s.arriveAt != null;
+  const blocked = st === 'delivered' || st === 'exception';
+
+  let speed = '';
+  if (approved) {
+    speed = `<div class="care-note ok">Speed approved · arriving ${esc(fmtStamp(s.arriveAt))}</div>`;
+  } else if (requested) {
+    speed = `<div class="care-note wait">Speed up requested · our operations team is reviewing it</div>`;
+  } else if (!blocked) {
+    speed = `
+      <button type="button" class="btn warn" data-speedup="${s.id}">Speed up</button>
+      <div class="care-note">Ask for a faster delivery — our team reviews every request.</div>`;
+  }
+
+  const showChat = chatVisible(s);
+  const chat = showChat ? `
+    <div class="chat" data-chat="${s.id}">
+      <div class="chat-log">${chatBubblesHTML(s.id)}</div>
+      <form class="chat-form" data-chatform="${s.id}">
+        <button type="button" class="btn sub" data-chatattach aria-label="Attach image">Image</button>
+        <input class="chat-in" data-chatin placeholder="Write a message…" autocomplete="off">
+        <button type="submit" class="btn">Send</button>
+      </form>
+    </div>` : '';
+
+  return `
+  <h3 class="sec-title">Customer care</h3>
+  <div class="care">${speed}${chat}</div>`;
+}
+
 function detailHTML(s, T) {
   const st = statusAt(s, T);
   const tn = tone(st);
@@ -71,6 +107,9 @@ function detailHTML(s, T) {
   const p = Math.round(progressAt(s, T) * 100);
   const hubs = s.keys.slice(1, -1);
   const last = lastEventAt(s, T);
+
+  // A held admin package opens its care chat with an operations message.
+  if (s.admin && st === 'exception') chatSeedHeld(s.id);
 
   const events = s.events.map((e) => {
     const done = e.t <= T;
@@ -144,6 +183,7 @@ function detailHTML(s, T) {
 
   <h3 class="sec-title">Tracking history</h3>
   <ul class="events">${events}</ul>
+  ${s.admin ? careHTML(s, st) : ''}
 
   <div class="d-actions">
     <button type="button" class="btn" data-fly="${s.id}">Fly to route</button>
@@ -191,14 +231,30 @@ function initUI({ shipments, onSelect }) {
       lastDetailHtml = null;
       return;
     }
+    // Never rebuild while the customer is typing in the care chat: the
+    // rebuild would destroy the input and drop the keyboard. The next tick
+    // after they blur picks the update up (lastDetailHtml stays stale).
+    const ae = document.activeElement;
+    if (ae && detailEl.contains(ae) && ae.hasAttribute && ae.hasAttribute('data-chatin')) return;
+
     const html = detailHTML(s, T);
     if (detailFor === s.id && html === lastDetailHtml) return;
     const keep = (detailFor === s.id) ? detailEl.scrollTop : 0;
+    const log = detailEl.querySelector('.chat-log');
+    const logId = log && log.closest('[data-chat]') ? log.closest('[data-chat]').dataset.chat : null;
+    const logKeep = log ? { top: log.scrollTop, atBottom: log.scrollTop + log.clientHeight >= log.scrollHeight - 4 } : null;
+
     detailFor = s.id;
     lastDetailHtml = html;
     detailEl.innerHTML = html;
     detailEl.scrollTop = keep;
     detailEl.hidden = false;
+
+    const newLog = detailEl.querySelector('.chat-log');
+    if (newLog) {
+      if (logKeep && logId === s.id && !logKeep.atBottom) newLog.scrollTop = logKeep.top;
+      else newLog.scrollTop = newLog.scrollHeight;
+    }
   }
 
   function setTime(t) {
@@ -233,6 +289,89 @@ function initUI({ shipments, onSelect }) {
     if (fly && onSelect) onSelect(fly.dataset.fly, { fly: true });
     const cp = e.target.closest('[data-copy]');
     if (cp) copy(cp.dataset.copy);
+    const sp = e.target.closest('[data-speedup]');
+    if (sp) requestSpeedUp(sp.dataset.speedup);
+    const att = e.target.closest('[data-chatattach]');
+    if (att) {
+      fileTargetId = att.closest('[data-chat]').dataset.chat;
+      filePick.click();
+    }
+  });
+
+  // --- customer care: speed-up request + chat (admin packages only) ---
+  // The file input lives outside the detail overlay: the overlay is rebuilt
+  // every 110ms, which would destroy an input while the picker is open.
+  const filePick = document.createElement('input');
+  filePick.type = 'file';
+  filePick.accept = 'image/*';
+  filePick.hidden = true;
+  document.body.appendChild(filePick);
+  let fileTargetId = null;
+
+  function requestSpeedUp(id) {
+    const s = shipments.find((x) => x.id === id);
+    if (!s || !s.admin || s.speedRequest || s.arriveAt != null) return;
+    const req = { at: Date.now(), note: 'Customer asked for a faster delivery' };
+    s.speedRequest = req;
+    // Persist on the stored def so the console tab sees the request.
+    try {
+      const defs = loadAdminDefs();
+      const def = defs.find((d) => d.id === id);
+      if (def) {
+        def.speedRequest = req;
+        saveAdminDefs(defs);
+      }
+    } catch { /* storage unavailable — this tab still shows the request */ }
+    try {
+      chatPost(id, {
+        from: 'customer',
+        text: 'Can you speed this delivery up? I need it as soon as possible.',
+      });
+    } catch { /* quota — the request itself is already recorded */ }
+    lastDetailHtml = null;
+    renderDetail();
+    toast('Speed up requested · our operations team will review it');
+  }
+
+  detailEl.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-chatform]');
+    if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.chatform;
+    const input = form.querySelector('[data-chatin]');
+    const text = (input && input.value || '').trim();
+    if (!text) return;
+    try {
+      chatPost(id, { from: 'customer', text });
+    } catch (err) {
+      toast(err.message || 'Could not send that message');
+      return;
+    }
+    input.value = '';
+    lastDetailHtml = null;
+    renderDetail();
+    const log = detailEl.querySelector('.chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  });
+
+  filePick.addEventListener('change', () => {
+    const id = fileTargetId;
+    const f = filePick.files && filePick.files[0];
+    filePick.value = '';
+    fileTargetId = null;
+    if (!f || !id) return;
+    chatImageDataURL(f).then((img) => {
+      try {
+        chatPost(id, { from: 'customer', img });
+      } catch (err) {
+        toast(err.message || 'Could not attach that image');
+        return;
+      }
+      lastDetailHtml = null;
+      renderDetail();
+      const log = detailEl.querySelector('.chat-log');
+      if (log) log.scrollTop = log.scrollHeight;
+    }).catch((err) => toast(err.message || 'Could not read that image'));
   });
 
   function copy(text) {
